@@ -10,7 +10,6 @@ export const metadata: Metadata = {
     "filewell, file converter, browser file conversion, local file processing, image converter, audio converter, video converter",
   authors: [{ name: "Vinícius Gonçalves Mohr", url: "https://vinegm.dev" }],
   creator: "Vinícius Gonçalves Mohr",
-  icons: "/favicon.ico",
 };
 
 export const viewport: Viewport = {
