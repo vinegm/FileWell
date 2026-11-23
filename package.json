@@ -26,10 +26,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "prettier": "3.10.1",
     "tailwindcss": "^4.2.1",
     "typescript": "6.0.3"
-  },
-  "resolutions": {
-    "**/@typescript-eslint/typescript-estree/minimatch": "^11.0.4"
   }
 }

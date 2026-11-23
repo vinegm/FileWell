@@ -22,13 +22,13 @@ A modern, privacy-focused file conversion tool that runs entirely in your browse
 2. **Install dependencies**
 
    ```bash
-   npm install
+   make install
    ```
 
 3. **Start development server**
 
    ```bash
-   npm run dev
+   make run-debug
    ```
 
 4. **Open in browser**
@@ -79,10 +79,12 @@ const result = await converter.convertFile(file, "targetFormat");
 ## Available Scripts
 
 ```bash
-npm run dev    # Start development server
-npm run build  # Build for production
-npm run start  # Start production server
-npm run lint   # Run ESLint
+make run-debug  # Start development server
+make build      # Build for production
+make run        # Build and start production server
+make lint       # Run ESLint
+make fmt        # Format with Prettier
+make ci         # Format check, lint, audit and build
 ```
 
 ## Contributing

@@ -226,10 +226,11 @@ export default function FileListItem({
           <button
             onClick={handleConvert}
             disabled={isDisabled}
-            className={`font-semibold rounded-lg px-3 sm:px-4 py-2 text-sm sm:text-base w-full sm:w-auto ${!isDisabled
-              ? "bg-blue-500 dark:bg-blue-600 cursor-pointer"
-              : "bg-gray-300 dark:bg-gray-700 cursor-not-allowed"
-              }`}
+            className={`font-semibold rounded-lg px-3 sm:px-4 py-2 text-sm sm:text-base w-full sm:w-auto ${
+              !isDisabled
+                ? "bg-blue-500 dark:bg-blue-600 cursor-pointer"
+                : "bg-gray-300 dark:bg-gray-700 cursor-not-allowed"
+            }`}
           >
             Convert
           </button>
