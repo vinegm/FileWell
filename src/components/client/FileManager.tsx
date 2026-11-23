@@ -27,7 +27,7 @@ export default function FileManager() {
     if (!newFiles.length) return;
     setFiles((prev) => [
       ...prev,
-      ...newFiles.map((file) => ({
+      ...newFiles.map((file): FileItem => ({
         id: generateId(),
         file,
         conversion: { status: "idle", selectedType: "" },
@@ -42,6 +42,7 @@ export default function FileManager() {
 
   const onPick = (event: React.ChangeEvent<HTMLInputElement>) => {
     addFiles(Array.from(event.target.files || []));
+    event.target.value = "";
   };
 
   return (
@@ -49,20 +50,12 @@ export default function FileManager() {
       <section
         onDragOver={(event) => event.preventDefault()}
         onDrop={onDrop}
-        className="relative flex items-center justify-center flex-col rounded-2xl sm:rounded-3xl border-2 border-dashed border-black dark:border-gray-300 hover:border-blue-400 cursor-pointer group transition-colors overflow-hidden"
+        className="relative flex items-center justify-center flex-col rounded-2xl sm:rounded-3xl border-2 border-dashed border-black dark:border-gray-300 hover:border-blue-400 focus-within:border-blue-400 cursor-pointer group transition-colors overflow-hidden"
         style={{ minHeight: "250px" }}
       >
         <label
           htmlFor="filepick"
           className="absolute inset-0 flex flex-col items-center justify-center w-full h-full cursor-pointer gap-4 sm:gap-5 p-4 sm:p-6"
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              document.getElementById("filepick")?.click();
-            }
-          }}
         >
           <p className="text-base sm:text-lg text-center px-2">
             Drop files into the Well

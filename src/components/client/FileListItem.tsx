@@ -3,9 +3,7 @@ import converter from "@/utils/convert";
 import {
   getFileIcon,
   formatFileSize,
-  getFileCategory,
   getAvailableFormats,
-  FORMAT_OPTIONS,
 } from "@/utils/file-types";
 import type { FileItem } from "@/types";
 
@@ -105,10 +103,9 @@ export default function FileListItem({
   };
 
   const renderSelector = () => {
-    const category = getFileCategory(file.file);
-    const formats = getAvailableFormats(file.file);
+    const groups = getAvailableFormats(file.file);
 
-    if (!formats.length) {
+    if (!groups.length) {
       return (
         <span className="text-gray-500 px-3 py-2 text-center text-sm">
           No conversions available
@@ -124,51 +121,15 @@ export default function FileListItem({
         aria-label={`Select conversion format for ${file.file.name}`}
       >
         <option value="">Select type</option>
-        {category === "image" && (
-          <optgroup label="Image">
-            {formats.map((opt) => (
+        {groups.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.options.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
             ))}
           </optgroup>
-        )}
-        {category === "audio" && (
-          <>
-            <optgroup label="Audio">
-              {formats.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Video">
-              {FORMAT_OPTIONS.video.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-          </>
-        )}
-        {category === "video" && (
-          <>
-            <optgroup label="Video">
-              {formats.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Audio">
-              {FORMAT_OPTIONS.audio.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-          </>
-        )}
+        ))}
       </select>
     );
   };
@@ -269,8 +230,7 @@ export default function FileListItem({
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto sm:shrink-0">
-          {(!file.conversion.status || file.conversion.status === "idle") &&
-            renderSelector()}
+          {file.conversion.status === "idle" && renderSelector()}
           {renderAction()}
 
           <button

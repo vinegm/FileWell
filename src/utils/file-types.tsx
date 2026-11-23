@@ -6,7 +6,6 @@ export interface FormatOption {
 export const FORMAT_OPTIONS = {
   image: [
     { value: "png", label: "PNG" },
-    { value: "jpeg", label: "JPEG" },
     { value: "jpg", label: "JPG" },
     { value: "webp", label: "WEBP" },
     { value: "tiff", label: "TIFF" },
@@ -38,14 +37,40 @@ export const getFileCategory = (file: File): FileCategory => {
   return "unknown";
 };
 
-export const getAvailableFormats = (file: File): FormatOption[] => {
+export interface FormatGroup {
+  label: string;
+  options: FormatOption[];
+}
+
+const OUTPUT_GROUPS = {
+  image: [{ label: "Image", options: FORMAT_OPTIONS.image }],
+  audio: [
+    { label: "Audio", options: FORMAT_OPTIONS.audio },
+    { label: "Video", options: FORMAT_OPTIONS.video },
+  ],
+  video: [
+    { label: "Video", options: FORMAT_OPTIONS.video },
+    { label: "Audio", options: FORMAT_OPTIONS.audio },
+  ],
+};
+
+export const getAvailableFormats = (file: File): FormatGroup[] => {
   const category = getFileCategory(file);
-  if (category === "unknown") return [];
+  if (category === "unknown") {
+    return [];
+  }
 
-  const options = FORMAT_OPTIONS[category];
-  const currentExt = file.name.split(".").pop()?.toLowerCase() || "";
+  let currentExtension = file.name.split(".").pop()?.toLowerCase() || "";
+  if (currentExtension === "jpeg") {
+    currentExtension = "jpg";
+  }
 
-  return options.filter((opt) => opt.value !== currentExt);
+  return OUTPUT_GROUPS[category].map((group) => ({
+    label: group.label,
+    options: group.options.filter(
+      (option) => option.value !== currentExtension,
+    ),
+  }));
 };
 
 export const getFileIcon = (file: File) => {
@@ -112,9 +137,12 @@ export const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return "0 B";
 
   const kb = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
 
-  const i = Math.floor(Math.log(bytes) / Math.log(kb));
+  const i = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(kb)),
+    sizes.length - 1,
+  );
 
   return `${(bytes / Math.pow(kb, i)).toFixed(1)} ${sizes[i]}`;
 };

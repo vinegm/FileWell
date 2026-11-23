@@ -1,5 +1,5 @@
 export interface FileConversion {
-  status: string;
+  status: "idle" | "converting" | "done" | "error";
   selectedType: string;
   downloadUrl?: string;
   error?: string;

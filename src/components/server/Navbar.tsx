@@ -3,7 +3,7 @@ import ThemeToggle from "@/components/client/ThemeToggle";
 
 export default function Navbar() {
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50" role="banner">
+    <nav className="fixed top-0 left-0 right-0 z-50">
       <div className="flex items-center justify-between w-full backdrop-blur-md py-3 sm:py-4 lg:py-5 px-4 sm:px-8 lg:px-25">
         <div className="flex items-center gap-2 sm:gap-3 lg:gap-4">
           <Image
@@ -14,9 +14,9 @@ export default function Navbar() {
             priority
             className="rounded-lg sm:w-11.25 sm:h-11.25 lg:w-12.5 lg:h-12.5"
           />
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold">
+          <span className="text-xl sm:text-2xl lg:text-3xl font-bold">
             FileWell
-          </h1>
+          </span>
         </div>
 
         <ThemeToggle />
