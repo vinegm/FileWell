@@ -1,5 +1,8 @@
 import { fetchFile } from "@ffmpeg/util";
-import ffmpegHandler from "@/utils/load-ffmpeg";
+import ffmpegHandler, { FfmpegExitError } from "@/utils/load-ffmpeg";
+
+// fixed guess what fits in ffmpeg.wasm memory
+const MAX_FILE_SIZE = 1024 ** 3; // 1 GB
 
 let nextCallId = 0;
 
@@ -9,12 +12,25 @@ class FileConverter {
     return match?.[1] || "";
   }
 
-  async convert(file: File, format: string): Promise<Blob> {
+  async convertFile(file: File, format: string): Promise<Blob> {
+    if (file.size > MAX_FILE_SIZE) {
+      throw new Error(
+        `File is too large (max ${MAX_FILE_SIZE / 1024 ** 3} GB for in-browser conversion).`,
+      );
+    }
+
     const callId = nextCallId++;
     const input = `input-${callId}.${this.getFileExtension(file.name)}`;
     const output = `output-${callId}.${format}`;
 
     return ffmpegHandler.run(async (ffmpeg) => {
+      const logs: string[] = [];
+      const onLog = ({ message }: { message: string }) => {
+        logs.push(message);
+        if (logs.length > 3) logs.shift();
+      };
+      ffmpeg.on("log", onLog);
+
       try {
         await ffmpeg.writeFile(input, await fetchFile(file));
 
@@ -27,33 +43,21 @@ class FileConverter {
           ffmpegCmd.push("-compression_level", "6");
         } else if (format === "webp") {
           ffmpegCmd.push("-q:v", "80");
-        } else if (format === "3gp") {
-          ffmpegCmd.push(
-            "-r",
-            "20",
-            "-s",
-            "352x288",
-            "-vb",
-            "400k",
-            "-acodec",
-            "aac",
-            "-strict",
-            "experimental",
-            "-ac",
-            "1",
-            "-ar",
-            "8000",
-            "-ab",
-            "24k",
-          );
         }
 
         ffmpegCmd.push(output);
-        await ffmpeg.exec(ffmpegCmd);
+
+        const exitCode = await ffmpeg.exec(ffmpegCmd);
+        if (exitCode !== 0) {
+          throw new FfmpegExitError(
+            `ffmpeg exited with code ${exitCode}: ${logs.join(" | ")}`,
+          );
+        }
 
         const data = await ffmpeg.readFile(output);
         return new Blob([data as BlobPart]);
       } finally {
+        ffmpeg.off("log", onLog);
         try {
           await ffmpeg.deleteFile(input);
         } catch {
@@ -66,24 +70,6 @@ class FileConverter {
         }
       }
     });
-  }
-
-  async convertFile(file: File, format: string): Promise<Blob> {
-    try {
-      return await this.convert(file, format);
-    } catch (firstError) {
-      // The ffmpeg instance may be left in a bad state after an error,
-      // so discard it before retrying with a fresh one.
-      ffmpegHandler.reset();
-
-      try {
-        return await this.convert(file, format);
-      } catch (secondError) {
-        throw new Error(
-          `Conversion failed: ${firstError}. Retry also failed: ${secondError}`,
-        );
-      }
-    }
   }
 }
 

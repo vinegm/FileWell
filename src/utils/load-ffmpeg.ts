@@ -1,5 +1,7 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 
+export class FfmpegExitError extends Error {}
+
 /**
  * Wraps a single shared FFmpeg WebAssembly instance, lazily loaded and
  * reused across conversions to avoid re-initializing the wasm module
@@ -35,28 +37,32 @@ class FfmpegHandler {
     return this.loadingPromise;
   }
 
-  /**
-   * Terminates and discards the shared instance, forcing the next
-   * `getInstance()` call to create a fresh one. Use this when an
-   * instance may have ended up in a bad state after an error.
-   */
-  reset(): void {
+  // Only call from inside the queue.
+  private reset(): void {
     this.instance?.terminate();
     this.instance = null;
     this.loadingPromise = null;
   }
 
-  /**
-   * Queues `task` to run exclusively against the shared FFmpeg
-   * instance, after any previously queued tasks have settled.
-   */
   run<T>(task: (ffmpeg: FFmpeg) => Promise<T>): Promise<T> {
-    const result = this.queue.then(() =>
-      this.getInstance().then((ffmpeg) => task(ffmpeg)),
-    );
+    const result = this.queue.then(async () => {
+      try {
+        const ffmpeg = await this.getInstance();
+        return await task(ffmpeg);
+      } catch (err) {
+        if (err instanceof FfmpegExitError) {
+          throw err;
+        }
 
-    // Keep the queue chain alive regardless of success/failure so a
-    // rejected task doesn't break scheduling of subsequent tasks.
+        // Anything else means the instance itself
+        // broke (crash, out of memory).
+        this.reset();
+        const freshFfmpeg = await this.getInstance();
+        return task(freshFfmpeg);
+      }
+    });
+
+    // A failed task must not stop the tasks queued after it.
     this.queue = result.catch(() => undefined);
 
     return result;
