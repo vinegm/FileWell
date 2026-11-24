@@ -20,7 +20,8 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "types": ["bun"]
   },
   "include": [
     "next-env.d.ts",

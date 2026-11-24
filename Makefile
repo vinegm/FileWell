@@ -28,12 +28,16 @@ fmt-check:
 lint:
 	bun run lint
 
+.PHONY: test
+test:
+	bun test
+
 .PHONY: vuln-check
 vuln-check:
 	bun audit
 
 .PHONY: ci
-ci: fmt-check lint vuln-check build
+ci: fmt-check lint test vuln-check build
 
 .PHONY: clean
 clean:
