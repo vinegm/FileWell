@@ -20,7 +20,11 @@ interface Sample {
 
 const generatedInput = (source: string) => ["-f", "lavfi", "-i", source];
 
-const TEST_IMAGE = generatedInput("testsrc=size=64x64:rate=1");
+const TEST_IMAGE = [
+  ...generatedInput("testsrc=size=1280x720:rate=1"),
+  "-vf",
+  "format=rgba",
+];
 const TEST_VIDEO = generatedInput("testsrc=size=64x64:rate=10:duration=1");
 const TEST_AUDIO = generatedInput("sine=duration=1");
 

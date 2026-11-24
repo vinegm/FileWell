@@ -10,7 +10,7 @@ const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_GB * 1024 ** 3;
 const LOG_LINES_IN_ERRORS = 3;
 
 const QUALITY_ARGS: Record<string, string[]> = {
-  jpg: ["-q:v", "2"],
+  jpg: ["-q:v", "2", "-huffman", "default"],
   png: ["-compression_level", "6"],
   webp: ["-q:v", "80"],
 };
@@ -31,6 +31,14 @@ export function buildFfmpegArgs(
   // VP9, webm's default video encoder, crashes ffmpeg.wasm.
   if (format === "webm") {
     args.push("-c:v", "libvpx");
+  }
+
+  // ICO can't hold images over 256x256
+  if (format === "ico") {
+    args.push(
+      "-vf",
+      "scale='min(256,iw)':'min(256,ih)':force_original_aspect_ratio=decrease",
+    );
   }
 
   // Theora, ogg's default video encoder, crashes ffmpeg.wasm.
