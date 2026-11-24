@@ -1,73 +1,102 @@
+import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile } from "@ffmpeg/util";
 import ffmpegHandler, { FfmpegExitError } from "@/utils/load-ffmpeg";
+import { FORMAT_OPTIONS } from "@/utils/file-types";
 
 // fixed guess what fits in ffmpeg.wasm memory
-const MAX_FILE_SIZE = 1024 ** 3; // 1 GB
+const MAX_FILE_SIZE_GB = 1;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_GB * 1024 ** 3;
+
+const LOG_LINES_IN_ERRORS = 3;
+
+const QUALITY_ARGS: Record<string, string[]> = {
+  jpg: ["-q:v", "2"],
+  png: ["-compression_level", "6"],
+  webp: ["-q:v", "80"],
+};
 
 let nextCallId = 0;
 
-class FileConverter {
-  getFileExtension(fileName: string): string {
-    const match = /(?:\.([^.]+))?$/.exec(fileName);
-    return match?.[1] || "";
+function isAudioFormat(format: string): boolean {
+  return FORMAT_OPTIONS.audio.some((option) => option.value === format);
+}
+
+export function buildFfmpegArgs(
+  input: string,
+  output: string,
+  format: string,
+): string[] {
+  const args = ["-i", input, ...(QUALITY_ARGS[format] ?? [])];
+
+  // VP9, webm's default video encoder, crashes ffmpeg.wasm.
+  if (format === "webm") {
+    args.push("-c:v", "libvpx");
   }
 
+  // Theora, ogg's default video encoder, crashes ffmpeg.wasm.
+  if (isAudioFormat(format)) {
+    args.push("-vn");
+  }
+
+  return [...args, output];
+}
+
+function getFileExtension(fileName: string): string {
+  const match = /(?:\.([^.]+))?$/.exec(fileName);
+  return match?.[1] || "";
+}
+
+async function deleteIfExists(ffmpeg: FFmpeg, path: string): Promise<void> {
+  try {
+    await ffmpeg.deleteFile(path);
+  } catch {
+    // never created
+  }
+}
+
+class FileConverter {
   async convertFile(file: File, format: string): Promise<Blob> {
-    if (file.size > MAX_FILE_SIZE) {
+    if (file.size > MAX_FILE_SIZE_BYTES) {
       throw new Error(
-        `File is too large (max ${MAX_FILE_SIZE / 1024 ** 3} GB for in-browser conversion).`,
+        `File is too large. The limit for in-browser conversion is ${MAX_FILE_SIZE_GB} GB.`,
       );
     }
 
     const callId = nextCallId++;
-    const input = `input-${callId}.${this.getFileExtension(file.name)}`;
-    const output = `output-${callId}.${format}`;
+    const inputPath = `input-${callId}.${getFileExtension(file.name)}`;
+    const outputPath = `output-${callId}.${format}`;
 
     return ffmpegHandler.run(async (ffmpeg) => {
-      const logs: string[] = [];
-      const onLog = ({ message }: { message: string }) => {
-        logs.push(message);
-        if (logs.length > 3) logs.shift();
+      const recentLogs: string[] = [];
+      const rememberLog = ({ message }: { message: string }) => {
+        recentLogs.push(message);
+        if (recentLogs.length > LOG_LINES_IN_ERRORS) {
+          recentLogs.shift();
+        }
       };
-      ffmpeg.on("log", onLog);
+      ffmpeg.on("log", rememberLog);
 
       try {
-        await ffmpeg.writeFile(input, await fetchFile(file));
+        const inputData = await fetchFile(file);
+        await ffmpeg.writeFile(inputPath, inputData);
 
-        const ffmpegCmd: string[] = ["-i", input];
+        // exec() returns ffmpeg's exit code instead of throwing.
+        const args = buildFfmpegArgs(inputPath, outputPath, format);
+        const exitCode = await ffmpeg.exec(args);
 
-        // Format-specific optimizations
-        if (format === "jpeg" || format === "jpg") {
-          ffmpegCmd.push("-q:v", "2");
-        } else if (format === "png") {
-          ffmpegCmd.push("-compression_level", "6");
-        } else if (format === "webp") {
-          ffmpegCmd.push("-q:v", "80");
-        }
-
-        ffmpegCmd.push(output);
-
-        const exitCode = await ffmpeg.exec(ffmpegCmd);
         if (exitCode !== 0) {
+          const details = recentLogs.join(" | ");
           throw new FfmpegExitError(
-            `ffmpeg exited with code ${exitCode}: ${logs.join(" | ")}`,
+            `ffmpeg exited with code ${exitCode}: ${details}`,
           );
         }
 
-        const data = await ffmpeg.readFile(output);
-        return new Blob([data as BlobPart]);
+        const outputData = await ffmpeg.readFile(outputPath);
+        return new Blob([outputData as BlobPart]);
       } finally {
-        ffmpeg.off("log", onLog);
-        try {
-          await ffmpeg.deleteFile(input);
-        } catch {
-          // input may not have been written yet
-        }
-        try {
-          await ffmpeg.deleteFile(output);
-        } catch {
-          // output may not have been produced
-        }
+        ffmpeg.off("log", rememberLog);
+        await deleteIfExists(ffmpeg, inputPath);
+        await deleteIfExists(ffmpeg, outputPath);
       }
     });
   }
